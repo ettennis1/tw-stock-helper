@@ -1,0 +1,82 @@
+{
+  "updatedAt": "2026-11-27 17:47",
+  "stocks": [
+    {
+      "code": "2330",
+      "name": "台積電",
+      "price": NaN,
+      "changePct": NaN,
+      "ma20": NaN,
+      "ma60": NaN,
+      "biasMa20": NaN,
+      "status": "red",
+      "summary": "股價目前跌破均線支撐，建議保守觀望。"
+    },
+    {
+      "code": "2317",
+      "name": "鴻海",
+      "price": NaN,
+      "changePct": NaN,
+      "ma20": NaN,
+      "ma60": NaN,
+      "biasMa20": NaN,
+      "status": "red",
+      "summary": "股價目前跌破均線支撐，建議保守觀望。"
+    },
+    {
+      "code": "2454",
+      "name": "聯發科",
+      "price": NaN,
+      "changePct": NaN,
+      "ma20": NaN,
+      "ma60": NaN,
+      "biasMa20": NaN,
+      "status": "red",
+      "summary": "股價目前跌破均線支撐，建議保守觀望。"
+    },
+    {
+      "code": "2382",
+      "name": "廣達",
+      "price": NaN,
+      "changePct": NaN,
+      "ma20": NaN,
+      "ma60": NaN,
+      "biasMa20": NaN,
+      "status": "red",
+      "summary": "股價目前跌破均線支撐，建議保守觀望。"
+    },
+    {
+      "code": "2308",
+      "name": "台達電",
+      "price": NaN,
+      "changePct": NaN,
+      "ma20": NaN,
+      "ma60": NaN,
+      "biasMa20": NaN,
+      "status": "red",
+      "summary": "股價目前跌破均線支撐，建議保守觀望。"
+    },
+    {
+      "code": "2603",
+      "name": "長榮",
+      "price": NaN,
+      "changePct": NaN,
+      "ma20": NaN,
+      "ma60": NaN,
+      "biasMa20": NaN,
+      "status": "red",
+      "summary": "股價目前跌破均線支撐，建議保守觀望。"
+    },
+    {
+      "code": "2881",
+      "name": "富邦金",
+      "price": NaN,
+      "changePct": NaN,
+      "ma20": NaN,
+      "ma60": NaN,
+      "biasMa20": NaN,
+      "status": "red",
+      "summary": "股價目前跌破均線支撐，建議保守觀望。"
+    }
+  ]
+}
