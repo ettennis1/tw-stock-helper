@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台股無腦小幫手</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-16">
+  <div class="max-w-md mx-auto px-4 pt-6">
+    <!-- 頂部標題 -->
+    <header class="mb-5">
+      <h1 class="text-2xl font-bold text-slate-900">台股無腦小幫手</h1>
+      <p id="updated-at" class="text-xs text-slate-500 mt-1">資料載入中...</p>
+    </header>
+
+    <!-- 分頁切換 -->
+    <div class="grid grid-cols-2 bg-slate-200/70 p-1 rounded-xl mb-5 text-sm font-medium">
+      <button id="tab-radar" onclick="switchTab('radar')" class="py-2 rounded-lg bg-white shadow-sm text-slate-900">
+        今日無腦雷達
+      </button>
+      <button id="tab-holdings" onclick="switchTab('holdings')" class="py-2 rounded-lg text-slate-600">
+        我的持股健檢
+      </button>
+    </div>
+
+    <!-- 分頁一：今日無腦雷達 -->
+    <div id="view-radar" class="space-y-3"></div>
+
+    <!-- 分頁二：我的持股健檢 -->
+    <div id="view-holdings" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+        <p class="text-sm font-semibold mb-3">新增持股（資料只存在你的手機裡）</p>
+        <div class="flex gap-2 mb-2">
+          <select id="hold-code" class="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white"></select>
+          <input id="hold-cost" type="number" step="0.1" placeholder="買進成本價" class="w-32 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button onclick="addHolding()" class="w-full bg-slate-900 text-white py-2 rounded-lg text-sm font-medium">
+          ＋ 加入健檢清單
+        </button>
+      </div>
+      <div id="holdings-list" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    let allStocks = [];
+    let holdings = JSON.parse(localStorage.getItem('my_tw_holdings') || '[]');
+
+    const statusBadge = {
+      green: { text: '🟢 趨勢偏多', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      yellow: { text: '🟡 短線過熱', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+      red: { text: '🔴 跌破支撐', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+    };
+
+    async function loadData() {
+      try {
+        let res = await fetch('./public/stocks.json');
+        if (!res.ok) res = await fetch('./stocks.json');
+        if (!res.ok) throw new Error('尚未產生資料檔');
+        const data = await res.json();
+        allStocks = data.stocks || [];
+        document.getElementById('updated-at').textContent = `最後更新：${data.updatedAt}`;
+        renderRadar();
+        renderSelect();
+        renderHoldings();
+      } catch (err) {
+        document.getElementById('updated-at').textContent = '尚未讀取到台股資料';
+        document.getElementById('view-radar').innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 text-sm text-slate-600 space-y-2">
+            <p class="font-semibold text-slate-900">還沒有抓到股票資料喔！</p>
+            <p>請先到 GitHub 的 <b>Actions</b> 分頁，手動按一次 <b>Run workflow</b>，等它跑出綠色勾勾產生 <code>public/stocks.json</code> 後，再重新整理此頁即可。</p>
+          </div>`;
+      }
+    }
+
+    function renderRadar() {
+      const container = document.getElementById('view-radar');
+      container.innerHTML = allStocks.map(s => {
+        const b = statusBadge[s.status] || statusBadge.red;
+        const pctCls = s.changePct >= 0 ? 'text-rose-600' : 'text-emerald-600';
+        const sign = s.changePct > 0 ? '+' : '';
+        return `
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-base">${s.name}</span>
+                  <span class="text-xs text-slate-400">${s.code}</span>
+                </div>
+                <div class="mt-1 flex items-baseline gap-2">
+                  <span class="text-xl font-bold">${s.price}</span>
+                  <span class="text-xs font-medium ${pctCls}">${sign}${s.changePct}%</span>
+                </div>
+              </div>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full border ${b.cls}">${b.text}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 my-3 text-center bg-slate-50 rounded-xl p-2 text-xs">
+              <div><div class="text-slate-400">月線</div><div class="font-semibold">${s.ma20}</div></div>
+              <div><div class="text-slate-400">季線</div><div class="font-semibold">${s.ma60}</div></div>
+              <div><div class="text-slate-400">月線乖離</div><div class="font-semibold">${s.biasMa20}%</div></div>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">${s.summary}</p>
+          </div>`;
+      }).join('');
+    }
+
+    function renderSelect() {
+      const sel = document.getElementById('hold-code');
+      sel.innerHTML = allStocks.map(s => `<option value="${s.code}">${s.code} ${s.name}</option>`).join('');
+    }
+
+    function addHolding() {
+      const code = document.getElementById('hold-code').value;
+      const cost = parseFloat(document.getElementById('hold-cost').value);
+      if (!code || isNaN(cost) || cost <= 0) return alert('請輸入正確的買進成本價');
+      holdings = holdings.filter(h => h.code !== code);
+      holdings.push({ code, cost });
+      localStorage.setItem('my_tw_holdings', JSON.stringify(holdings));
+      document.getElementById('hold-cost').value = '';
+      renderHoldings();
+    }
+
+    function removeHolding(code) {
+      holdings = holdings.filter(h => h.code !== code);
+      localStorage.setItem('my_tw_holdings', JSON.stringify(holdings));
+      renderHoldings();
+    }
+
+    function renderHoldings() {
+      const container = document.getElementById('holdings-list');
+      if (holdings.length === 0) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">目前還沒有加入任何持股</p>`;
+        return;
+      }
+      container.innerHTML = holdings.map(h => {
+        const s = allStocks.find(x => x.code === h.code);
+        if (!s) return '';
+        const profitPct = ((s.price - h.cost) / h.cost * 100).toFixed(2);
+        let advice = '🟢 安心續抱：未觸及停損且趨勢正常。';
+        let badgeCls = 'bg-emerald-50 text-emerald-700';
+        if (profitPct <= -7) {
+          advice = '🔴 觸及停損（虧損達 7%）：建議先出場保本，避免套牢。';
+          badgeCls = 'bg-rose-50 text-rose-700';
+        } else if (s.status === 'red') {
+          advice = '🟡 跌破均線：趨勢轉弱，建議密切觀察或減碼。';
+          badgeCls = 'bg-amber-50 text-amber-700';
+        } else if (profitPct >= 15) {
+          advice = '💰 獲利達 15% 以上：可考慮分批獲利了結，鎖住利潤。';
+          badgeCls = 'bg-emerald-50 text-emerald-700';
+        }
+        return `
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+            <div class="flex justify-between items-center mb-2">
+              <div>
+                <span class="font-bold">${s.name}</span>
+                <span class="text-xs text-slate-400 ml-1">${s.code}</span>
+              </div>
+              <button onclick="removeHolding('${s.code}')" class="text-xs text-slate-400 hover:text-rose-500">移除</button>
+            </div>
+            <div class="flex justify-between text-xs text-slate-600 mb-3">
+              <span>成本：<b>${h.cost}</b></span>
+              <span>現價：<b>${s.price}</b></span>
+              <span>損益：<b class="${profitPct >= 0 ? 'text-rose-600' : 'text-emerald-600'}">${profitPct > 0 ? '+' : ''}${profitPct}%</b></span>
+            </div>
+            <div class="text-xs p-2.5 rounded-xl font-medium ${badgeCls}">${advice}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function switchTab(tab) {
+      const isRadar = tab === 'radar';
+      document.getElementById('view-radar').classList.toggle('hidden', !isRadar);
+      document.getElementById('view-holdings').classList.toggle('hidden', isRadar);
+      document.getElementById('tab-radar').className = isRadar
+        ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900'
+        : 'py-2 rounded-lg text-slate-600';
+      document.getElementById('tab-holdings').className = !isRadar
+        ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900'
+        : 'py-2 rounded-lg text-slate-600';
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
