@@ -1,9 +1,8 @@
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import yfinance as yf
 
-# 第一版先追蹤幾檔常見台股，之後隨時可以自己加代號（上市加 .TW，上櫃加 .TWO）
 WATCHLIST = {
     "2330.TW": "台積電",
     "2317.TW": "鴻海",
@@ -20,6 +19,8 @@ def analyze_stocks():
         try:
             stock = yf.Ticker(ticker)
             hist = stock.history(period="6mo")
+            # 自動濾掉空值（NaN），確保抓到最新一筆有效收盤價
+            hist = hist.dropna(subset=["Close"])
             if len(hist) < 60:
                 continue
 
@@ -34,7 +35,7 @@ def analyze_stocks():
 
             # 簡易燈號判斷
             trend_ok = close > ma20 and close > ma60
-            overheated = bias_ma20 > 10  # 高於月線 10% 視為短線過熱
+            overheated = bias_ma20 > 10
 
             if trend_ok and not overheated:
                 status = "green"
@@ -61,13 +62,14 @@ def analyze_stocks():
             print(f"抓取 {ticker} 失敗: {e}")
 
     os.makedirs("public", exist_ok=True)
+    tw_time = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
     output = {
-        "updatedAt": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "updatedAt": tw_time,
         "stocks": results,
     }
     with open("public/stocks.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print("成功更新 public/stocks.json")
+    print(f"成功更新 public/stocks.json，共 {len(results)} 檔")
 
 if __name__ == "__main__":
     analyze_stocks()
