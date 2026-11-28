@@ -158,7 +158,7 @@ def call_gemini_analysis(stocks_for_ai):
     for model in ["gemini-3.8-flash"]:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-            res = requests.post(url, json=payload, timeout=45).json()
+            res = requests.post(url, json=payload, timeout=120).json()
             if "candidates" in res:
                 print(f"Gemini ({model}) 分析成功！")
                 return json.loads(res["candidates"][0]["content"]["parts"][0]["text"])
