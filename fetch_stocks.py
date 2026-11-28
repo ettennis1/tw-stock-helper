@@ -155,7 +155,7 @@ def call_gemini_analysis(stocks_for_ai):
     }
 
     # 依序嘗試兩個免費模型，並印出具體錯誤原因
-        for model in ["gemini-3.8-flash"]:
+    for model in ["gemini-3.8-flash"]:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
             res = requests.post(url, json=payload, timeout=45).json()
