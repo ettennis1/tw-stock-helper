@@ -154,6 +154,37 @@ def call_gemini_analysis(stocks_for_ai):
         "generationConfig": {"responseMimeType": "application/json"}
     }
 
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={api_key}"
+    for attempt in range(1, 4):
+        try:
+            res = requests.post(url, json=payload, timeout=120).json()
+            if "candidates" in res:
+                print(f"Gemini 分析成功！（第 {attempt} 次嘗試）")
+                return json.loads(res["candidates"][0]["content"]["parts"][0]["text"])
+            print(f"第 {attempt} 次回傳錯誤: {res.get('error', res)}")
+        except Exception as e:
+            print(f"第 {attempt} 次發生例外: {e}")
+        if attempt < 3:
+            time.sleep(10)
+    return None
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print("未偵測到 GEMINI_API_KEY")
+        return None
+
+    prompt = (
+        "你是專業台股分析師，請根據以下個股的近5日法人連買天數與新聞標題，"
+        "用繁體中文回傳「純 JSON」（不要加 markdown 標記），格式如下：\n"
+        '{"hotThemes": ["題材1", "題材2", "題材3"], '
+        '"stocks": {"股票代號": {"theme": "所屬題材(2-5字)", "sentiment": "利多/中性/利空", "aiNote": "用1-2句白話總結新聞重點與操作提醒"}}}\n\n'
+        f"資料：{json.dumps(stocks_for_ai, ensure_ascii=False)}"
+    )
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json"}
+    }
+
     # 依序嘗試兩個免費模型，並印出具體錯誤原因
     for model in ["gemini-3.8-flash"]:
         try:
