@@ -3,6 +3,7 @@ import os
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 import requests
 import yfinance as yf
@@ -15,11 +16,37 @@ MY_WATCHLIST = {
     "6285": "啟碁",
 }
 
+INDUSTRY_CODE_MAP = {
+    "01": "水泥工業", "02": "食品工業", "03": "塑膠工業", "04": "紡織纖維",
+    "05": "電機機械", "06": "電器電纜", "08": "玻璃陶瓷", "09": "造紙工業",
+    "10": "鋼鐵工業", "11": "橡膠工業", "12": "汽車工業", "14": "建材營造",
+    "15": "航運業", "16": "觀光餐旅", "17": "金融保險", "18": "貿易百貨",
+    "20": "其他", "21": "化學工業", "22": "生技醫療", "23": "油電燃氣",
+    "24": "半導體業", "25": "電腦週邊", "26": "光電業", "27": "通信網路",
+    "28": "電子零組件", "29": "電子通路", "30": "資訊服務", "31": "其他電子",
+    "32": "文化創意", "33": "農業科技", "34": "電子商務", "35": "綠能環保",
+    "36": "數位雲端", "37": "運動休閒", "38": "居家生活",
+}
+
 FALLBACK_STOCKS = [
     ("2330", "台積電", 0, 0, 0), ("2317", "鴻海", 0, 0, 0), ("2454", "聯發科", 0, 0, 0),
     ("2382", "廣達", 0, 0, 0), ("2308", "台達電", 0, 0, 0), ("2603", "長榮", 0, 0, 0),
     ("2881", "富邦金", 0, 0, 0), ("3231", "緯創", 0, 0, 0), ("2357", "華碩", 0, 0, 0),
 ]
+
+def get_twse_industries():
+    """從證交所開放資料抓取官方產業分類（免金鑰、不會塞車）"""
+    ind_map = {}
+    try:
+        res = requests.get("https://openapi.twse.com.tw/v1/opendata/t187ap03_L", headers=HEADERS, timeout=15)
+        for row in res.json():
+            code = row.get("公司代號", "").strip()
+            ind_code = row.get("產業別", "").strip()
+            if code and ind_code in INDUSTRY_CODE_MAP:
+                ind_map[code] = INDUSTRY_CODE_MAP[ind_code]
+    except Exception as e:
+        print(f"抓產業分類失敗: {e}")
+    return ind_map
 
 def get_market_status():
     try:
@@ -64,10 +91,8 @@ def get_twse_fundamentals():
     return fund_map
 
 def get_5day_institutional_data(limit=25):
-    """抓取最近 5 個交易日的三大法人買賣超，計算連買/連賣天數與 5 日累計"""
     tw_now = datetime.now(timezone(timedelta(hours=8)))
-    daily_maps = []
-    name_map = {}
+    daily_maps, name_map = [], {}
 
     for offset in range(15):
         if len(daily_maps) >= 5:
@@ -93,16 +118,10 @@ def get_5day_institutional_data(limit=25):
     if not daily_maps:
         return FALLBACK_STOCKS, {}
 
-    # 計算每檔股票的：最新單日、5日累計、連續買賣天數
-    stats_map = {}
-    candidates = []
-    all_codes = set().union(*[d.keys() for d in daily_maps])
-
-    for code in all_codes:
-        seq = [d.get(code, 0) for d in daily_maps]  # seq[0] 為最新一天
-        today_lots = seq[0]
-        sum_5d = sum(seq)
-
+    stats_map, candidates = {}, []
+    for code in set().union(*[d.keys() for d in daily_maps]):
+        seq = [d.get(code, 0) for d in daily_maps]
+        today_lots, sum_5d = seq[0], sum(seq)
         streak = 0
         if today_lots > 0:
             for v in seq:
@@ -116,13 +135,10 @@ def get_5day_institutional_data(limit=25):
                     streak -= 1
                 else:
                     break
-
         stats_map[code] = (today_lots, sum_5d, streak)
-
         if len(code) == 4 and code.isdigit() and not code.startswith("00") and sum_5d > 0:
             candidates.append((code, name_map.get(code, code), today_lots, sum_5d, streak))
 
-    # 排序：連買 3 天以上優先，再依 5 日累計買超張數由大到小
     candidates.sort(key=lambda x: (1 if x[4] >= 3 else 0, x[3]), reverse=True)
     return candidates[:limit], stats_map
 
@@ -139,9 +155,7 @@ def get_news_headlines(name):
 def call_gemini_analysis(stocks_for_ai):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
-        print("未偵測到 GEMINI_API_KEY")
         return None
-
     prompt = (
         "你是專業台股分析師，請根據以下個股的近5日法人連買天數與新聞標題，"
         "用繁體中文回傳「純 JSON」（不要加 markdown 標記），格式如下：\n"
@@ -153,73 +167,24 @@ def call_gemini_analysis(stocks_for_ai):
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json"}
     }
-
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={api_key}"
-    for attempt in range(1, 4):
+    for attempt in range(1, 3):
         try:
             res = requests.post(url, json=payload, timeout=120).json()
             if "candidates" in res:
-                print(f"Gemini 分析成功！（第 {attempt} 次嘗試）")
+                print(f"Gemini 分析成功！（第 {attempt} 次）")
                 return json.loads(res["candidates"][0]["content"]["parts"][0]["text"])
-            print(f"第 {attempt} 次回傳錯誤: {res.get('error', res)}")
+            print(f"Gemini 第 {attempt} 次錯誤: {res.get('error', res)}")
         except Exception as e:
-            print(f"第 {attempt} 次發生例外: {e}")
-        if attempt < 3:
-            time.sleep(10)
+            print(f"Gemini 第 {attempt} 次例外: {e}")
+        if attempt < 2:
+            time.sleep(8)
     return None
-
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        print("未偵測到 GEMINI_API_KEY")
-        return None
-
-    prompt = (
-        "你是專業台股分析師，請根據以下個股的近5日法人連買天數與新聞標題，"
-        "用繁體中文回傳「純 JSON」（不要加 markdown 標記），格式如下：\n"
-        '{"hotThemes": ["題材1", "題材2", "題材3"], '
-        '"stocks": {"股票代號": {"theme": "所屬題材(2-5字)", "sentiment": "利多/中性/利空", "aiNote": "用1-2句白話總結新聞重點與操作提醒"}}}\n\n'
-        f"資料：{json.dumps(stocks_for_ai, ensure_ascii=False)}"
-    )
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"}
-    }
-
-    # 依序嘗試兩個免費模型，並印出具體錯誤原因
-    for model in ["gemini-3.8-flash"]:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-            res = requests.post(url, json=payload, timeout=120).json()
-            if "candidates" in res:
-                print(f"Gemini ({model}) 分析成功！")
-                return json.loads(res["candidates"][0]["content"]["parts"][0]["text"])
-            print(f"Gemini ({model}) 回傳錯誤: {res.get('error', res)}")
-        except Exception as e:
-            print(f"Gemini ({model}) 發生例外: {e}")
-    return None
-
-    prompt = (
-        "你是專業台股分析師，請根據以下個股的近5日法人連買天數與新聞標題，"
-        "用繁體中文回傳「純 JSON」（不要加 markdown 標記），格式如下：\n"
-        '{"hotThemes": ["題材1", "題材2", "題材3"], '
-        '"stocks": {"股票代號": {"theme": "所屬題材(2-5字)", "sentiment": "利多/中性/利空", "aiNote": "用1-2句白話總結新聞重點與操作提醒"}}}\n\n'
-        f"資料：{json.dumps(stocks_for_ai, ensure_ascii=False)}"
-    )
-    try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json"}
-        }
-        res = requests.post(url, json=payload, timeout=45).json()
-        return json.loads(res["candidates"][0]["content"]["parts"][0]["text"])
-    except Exception as e:
-        print(f"Gemini 分析失敗: {e}")
-        return None
 
 def analyze_stocks():
     market = get_market_status()
     fund_map = get_twse_fundamentals()
+    ind_map = get_twse_industries()
     top_list, stats_map = get_5day_institutional_data(25)
 
     target_map = {}
@@ -261,7 +226,6 @@ def analyze_stocks():
             trend_ok = close > ma20 and close > ma60
             overheated = bias_ma20 > 10 or pos_52w >= 92
 
-            # 連買/連賣白話標籤
             if streak >= 3:
                 streak_text = f"🔥 法人連買 {streak} 天（5日共 +{sum_5d:,} 張）。"
             elif streak > 0:
@@ -283,7 +247,8 @@ def analyze_stocks():
 
             headlines = get_news_headlines(name)
             f_info = fund_map.get(code, {})
-            theme_tag = f"🔥連買{streak}日" if streak >= 3 else ("我的持股" if is_watch else "5日法人精選")
+            # 優先使用證交所官方產業別，ETF 標示為 ETF
+            theme_tag = "ETF" if code.startswith("00") else ind_map.get(code, "法人精選")
 
             results.append({
                 "code": code, "name": name, "isWatchlist": is_watch,
@@ -302,7 +267,10 @@ def analyze_stocks():
         except Exception as e:
             print(f"處理 {code} 失敗: {e}")
 
-    hot_themes = ["連買3日以上", "5日法人精選"]
+    # 自動統計今日法人買超最多的前 4 大真實產業作為熱門題材
+    ind_counts = Counter(s["theme"] for s in results if s["theme"] not in ("ETF", "法人精選", "其他"))
+    hot_themes = [t for t, _ in ind_counts.most_common(4)] or ["法人精選"]
+
     ai_res = call_gemini_analysis(ai_input)
     if ai_res:
         hot_themes = ai_res.get("hotThemes", hot_themes)
@@ -323,7 +291,7 @@ def analyze_stocks():
     output = {"updatedAt": tw_time, "market": market, "hotThemes": hot_themes, "stocks": results}
     with open("public/stocks.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"完成 5 日海選更新！共 {len(results)} 檔")
+    print(f"完成更新！共 {len(results)} 檔，熱門題材: {hot_themes}")
 
 if __name__ == "__main__":
     analyze_stocks()
