@@ -3,37 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台股無腦小幫手</title>
+  <title>台股無腦小幫手 Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen pb-16">
-  <div class="max-w-md mx-auto px-4 pt-6">
-    <!-- 頂部標題 -->
-    <header class="mb-5">
-      <h1 class="text-2xl font-bold text-slate-900">台股無腦小幫手</h1>
-      <p id="updated-at" class="text-xs text-slate-500 mt-1">資料載入中...</p>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-20">
+  <div class="max-w-md mx-auto px-4 pt-5">
+    <header class="mb-4 flex justify-between items-end">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">台股無腦小幫手</h1>
+        <p id="updated-at" class="text-xs text-slate-500 mt-0.5">載入全市場海選資料中...</p>
+      </div>
+      <span class="text-[11px] bg-slate-200/80 text-slate-600 px-2 py-0.5 rounded-full">法人海選版</span>
     </header>
 
     <!-- 分頁切換 -->
-    <div class="grid grid-cols-2 bg-slate-200/70 p-1 rounded-xl mb-5 text-sm font-medium">
+    <div class="grid grid-cols-2 bg-slate-200/70 p-1 rounded-xl mb-4 text-sm font-medium">
       <button id="tab-radar" onclick="switchTab('radar')" class="py-2 rounded-lg bg-white shadow-sm text-slate-900">
-        今日無腦雷達
+        今日海選雷達
       </button>
       <button id="tab-holdings" onclick="switchTab('holdings')" class="py-2 rounded-lg text-slate-600">
         我的持股健檢
       </button>
     </div>
 
-    <!-- 分頁一：今日無腦雷達 -->
-    <div id="view-radar" class="space-y-3"></div>
+    <!-- 分頁一：今日海選雷達 -->
+    <div id="view-radar">
+      <!-- 熱門題材 -->
+      <div class="mb-3">
+        <div class="text-xs font-semibold text-slate-500 mb-1.5">🔥 今日熱門題材</div>
+        <div id="theme-pills" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- 搜尋與燈號篩選 -->
+      <div class="flex gap-2 mb-3">
+        <input id="search-input" oninput="renderRadar()" type="text" placeholder="搜尋代號、股名或題材..." class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-slate-400" />
+      </div>
+      <div class="flex gap-1.5 mb-4 text-xs overflow-x-auto pb-1">
+        <button onclick="setFilter('all')" id="flt-all" class="px-3 py-1.5 rounded-full bg-slate-900 text-white font-medium">全部</button>
+        <button onclick="setFilter('green')" id="flt-green" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600">🟢 精選綠燈</button>
+        <button onclick="setFilter('yellow')" id="flt-yellow" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600">🟡 過熱警示</button>
+        <button onclick="setFilter('red')" id="flt-red" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600">🔴 觀望</button>
+      </div>
+
+      <div id="radar-list" class="space-y-3"></div>
+    </div>
 
     <!-- 分頁二：我的持股健檢 -->
     <div id="view-holdings" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
-        <p class="text-sm font-semibold mb-3">新增持股（資料只存在你的手機裡）</p>
+        <p class="text-sm font-semibold mb-3">新增持股（紀錄僅保存在你的手機）</p>
         <div class="flex gap-2 mb-2">
           <select id="hold-code" class="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white"></select>
-          <input id="hold-cost" type="number" step="0.1" placeholder="買進成本價" class="w-32 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          <input id="hold-cost" type="number" step="0.1" placeholder="成本價" class="w-28 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
         </div>
         <button onclick="addHolding()" class="w-full bg-slate-900 text-white py-2 rounded-lg text-sm font-medium">
           ＋ 加入健檢清單
@@ -45,75 +66,130 @@
 
   <script>
     let allStocks = [];
+    let currentFilter = 'all';
+    let currentTheme = '';
     let holdings = JSON.parse(localStorage.getItem('my_tw_holdings') || '[]');
 
     const statusBadge = {
-      green: { text: '🟢 趨勢偏多', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-      yellow: { text: '🟡 短線過熱', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-      red: { text: '🔴 跌破支撐', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+      green: { text: '🟢 可觀察', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      yellow: { text: '🟡 防追高', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+      red: { text: '🔴 先觀望', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
     };
 
     async function loadData() {
       try {
-        let res = await fetch('./public/stocks.json');
-        if (!res.ok) res = await fetch('./stocks.json');
-        if (!res.ok) throw new Error('尚未產生資料檔');
+        const res = await fetch('./stocks.json?t=' + Date.now());
+        if (!res.ok) throw new Error();
         const data = await res.json();
         allStocks = data.stocks || [];
-        document.getElementById('updated-at').textContent = `最後更新：${data.updatedAt}`;
+        document.getElementById('updated-at').textContent = `更新時間：${data.updatedAt}（共 ${allStocks.length} 檔）`;
+        renderThemes(data.hotThemes || []);
         renderRadar();
         renderSelect();
         renderHoldings();
-      } catch (err) {
-        document.getElementById('updated-at').textContent = '尚未讀取到台股資料';
-        document.getElementById('view-radar').innerHTML = `
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 text-sm text-slate-600 space-y-2">
-            <p class="font-semibold text-slate-900">還沒有抓到股票資料喔！</p>
-            <p>請先到 GitHub 的 <b>Actions</b> 分頁，手動按一次 <b>Run workflow</b>，等它跑出綠色勾勾產生 <code>public/stocks.json</code> 後，再重新整理此頁即可。</p>
-          </div>`;
+      } catch {
+        document.getElementById('radar-list').innerHTML = `<div class="bg-white p-4 rounded-2xl text-xs text-slate-500">資料讀取中或尚未產生，請到 GitHub Actions 執行一次 Run workflow。</div>`;
       }
     }
 
+    function renderThemes(themes) {
+      const box = document.getElementById('theme-pills');
+      box.innerHTML = themes.map(t => `
+        <button onclick="toggleTheme('${t}')" class="px-2.5 py-1 rounded-full text-xs border transition ${currentTheme === t ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
+          #${t}
+        </button>`).join('');
+    }
+
+    function toggleTheme(t) {
+      currentTheme = currentTheme === t ? '' : t;
+      document.getElementById('search-input').value = currentTheme;
+      renderRadar();
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      ['all', 'green', 'yellow', 'red'].forEach(k => {
+        document.getElementById('flt-' + k).className = k === f
+          ? 'px-3 py-1.5 rounded-full bg-slate-900 text-white font-medium'
+          : 'px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600';
+      });
+      renderRadar();
+    }
+
     function renderRadar() {
-      const container = document.getElementById('view-radar');
-      container.innerHTML = allStocks.map(s => {
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const filtered = allStocks.filter(s => {
+        const matchF = currentFilter === 'all' || s.status === currentFilter;
+        const matchQ = !q || s.code.includes(q) || s.name.toLowerCase().includes(q) || (s.theme || '').toLowerCase().includes(q);
+        return matchF && matchQ;
+      });
+
+      const container = document.getElementById('radar-list');
+      if (!filtered.length) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">沒有符合條件的股票</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(s => {
         const b = statusBadge[s.status] || statusBadge.red;
         const pctCls = s.changePct >= 0 ? 'text-rose-600' : 'text-emerald-600';
         const sign = s.changePct > 0 ? '+' : '';
+        const sentCls = s.sentiment === '利多' ? 'text-rose-600 bg-rose-50' : s.sentiment === '利空' ? 'text-emerald-700 bg-emerald-50' : 'text-slate-600 bg-slate-100';
         return `
           <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
-            <div class="flex justify-between items-start">
+            <div class="flex justify-between items-start mb-2">
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="font-bold text-base">${s.name}</span>
                   <span class="text-xs text-slate-400">${s.code}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${s.theme || '法人精選'}</span>
                 </div>
                 <div class="mt-1 flex items-baseline gap-2">
                   <span class="text-xl font-bold">${s.price}</span>
-                  <span class="text-xs font-medium ${pctCls}">${sign}${s.changePct}%</span>
+                  <span class="text-xs font-semibold ${pctCls}">${sign}${s.changePct}%</span>
+                  <span class="text-[11px] text-slate-500">法人 <b class="text-rose-600">+${s.instLots.toLocaleString()}</b> 張</span>
                 </div>
               </div>
-              <span class="text-xs font-medium px-2.5 py-1 rounded-full border ${b.cls}">${b.text}</span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full border shrink-0 ${b.cls}">${b.text}</span>
             </div>
-            <div class="grid grid-cols-3 gap-2 my-3 text-center bg-slate-50 rounded-xl p-2 text-xs">
-              <div><div class="text-slate-400">月線</div><div class="font-semibold">${s.ma20}</div></div>
-              <div><div class="text-slate-400">季線</div><div class="font-semibold">${s.ma60}</div></div>
-              <div><div class="text-slate-400">月線乖離</div><div class="font-semibold">${s.biasMa20}%</div></div>
+
+            <!-- 四面向數據列 -->
+            <div class="grid grid-cols-4 gap-1.5 my-2.5 text-center bg-slate-50 rounded-xl p-2 text-[11px]">
+              <div><div class="text-slate-400">本益比</div><div class="font-semibold">${s.pe ?? '-'}</div></div>
+              <div><div class="text-slate-400">殖利率</div><div class="font-semibold">${s.yield ? s.yield + '%' : '-'}</div></div>
+              <div><div class="text-slate-400">爆量倍數</div><div class="font-semibold ${s.volRatio >= 1.5 ? 'text-rose-600' : ''}">${s.volRatio}x</div></div>
+              <div><div class="text-slate-400">月線乖離</div><div class="font-semibold ${s.biasMa20 > 10 ? 'text-amber-600' : ''}">${s.biasMa20}%</div></div>
             </div>
-            <p class="text-xs text-slate-600 leading-relaxed">${s.summary}</p>
+
+            <!-- 一年股價位階條（防追高） -->
+            <div class="mb-2.5">
+              <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                <span>近一年低點</span>
+                <span>目前位階：<b>${s.pos52w}%</b></span>
+                <span>近一年高點</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full ${s.pos52w >= 85 ? 'bg-amber-500' : 'bg-slate-800'}" style="width: ${s.pos52w}%"></div>
+              </div>
+            </div>
+
+            <!-- AI 新聞摘要 -->
+            <div class="flex items-start gap-2 bg-slate-50/80 p-2.5 rounded-xl text-xs text-slate-600 leading-relaxed">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${sentCls}">${s.sentiment || '重點'}</span>
+              <span>${s.summary}</span>
+            </div>
           </div>`;
       }).join('');
     }
 
     function renderSelect() {
-      const sel = document.getElementById('hold-code');
-      sel.innerHTML = allStocks.map(s => `<option value="${s.code}">${s.code} ${s.name}</option>`).join('');
+      document.getElementById('hold-code').innerHTML = allStocks.map(s => `<option value="${s.code}">${s.code} ${s.name}</option>`).join('');
     }
 
     function addHolding() {
       const code = document.getElementById('hold-code').value;
       const cost = parseFloat(document.getElementById('hold-cost').value);
-      if (!code || isNaN(cost) || cost <= 0) return alert('請輸入正確的買進成本價');
+      if (!code || isNaN(cost) || cost <= 0) return alert('請輸入正確成本價');
       holdings = holdings.filter(h => h.code !== code);
       holdings.push({ code, cost });
       localStorage.setItem('my_tw_holdings', JSON.stringify(holdings));
@@ -129,41 +205,31 @@
 
     function renderHoldings() {
       const container = document.getElementById('holdings-list');
-      if (holdings.length === 0) {
-        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">目前還沒有加入任何持股</p>`;
+      if (!holdings.length) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">目前還沒有加入持股</p>`;
         return;
       }
       container.innerHTML = holdings.map(h => {
         const s = allStocks.find(x => x.code === h.code);
-        if (!s) return '';
+        if (!s) return `<div class="bg-white p-3 rounded-xl text-xs text-slate-500 flex justify-between"><span>${h.code}（今日未進法人買超前25名）</span><button onclick="removeHolding('${h.code}')" class="text-rose-500">移除</button></div>`;
         const profitPct = ((s.price - h.cost) / h.cost * 100).toFixed(2);
-        let advice = '🟢 安心續抱：未觸及停損且趨勢正常。';
-        let badgeCls = 'bg-emerald-50 text-emerald-700';
-        if (profitPct <= -7) {
-          advice = '🔴 觸及停損（虧損達 7%）：建議先出場保本，避免套牢。';
-          badgeCls = 'bg-rose-50 text-rose-700';
-        } else if (s.status === 'red') {
-          advice = '🟡 跌破均線：趨勢轉弱，建議密切觀察或減碼。';
-          badgeCls = 'bg-amber-50 text-amber-700';
-        } else if (profitPct >= 15) {
-          advice = '💰 獲利達 15% 以上：可考慮分批獲利了結，鎖住利潤。';
-          badgeCls = 'bg-emerald-50 text-emerald-700';
-        }
+        let advice = '🟢 安心續抱：法人仍在買超且趨勢正常。';
+        let cls = 'bg-emerald-50 text-emerald-700';
+        if (profitPct <= -7) { advice = '🔴 觸及停損（-7%）：建議先出場保本。'; cls = 'bg-rose-50 text-rose-700'; }
+        else if (s.status === 'red') { advice = '🟡 跌破均線：趨勢轉弱，建議留意減碼。'; cls = 'bg-amber-50 text-amber-700'; }
+        else if (profitPct >= 15) { advice = '💰 獲利達 15% 以上：可考慮分批獲利了結。'; cls = 'bg-emerald-50 text-emerald-700'; }
         return `
           <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
             <div class="flex justify-between items-center mb-2">
-              <div>
-                <span class="font-bold">${s.name}</span>
-                <span class="text-xs text-slate-400 ml-1">${s.code}</span>
-              </div>
-              <button onclick="removeHolding('${s.code}')" class="text-xs text-slate-400 hover:text-rose-500">移除</button>
+              <div><span class="font-bold">${s.name}</span> <span class="text-xs text-slate-400">${s.code}</span></div>
+              <button onclick="removeHolding('${s.code}')" class="text-xs text-slate-400">移除</button>
             </div>
-            <div class="flex justify-between text-xs text-slate-600 mb-3">
+            <div class="flex justify-between text-xs text-slate-600 mb-2.5">
               <span>成本：<b>${h.cost}</b></span>
               <span>現價：<b>${s.price}</b></span>
               <span>損益：<b class="${profitPct >= 0 ? 'text-rose-600' : 'text-emerald-600'}">${profitPct > 0 ? '+' : ''}${profitPct}%</b></span>
             </div>
-            <div class="text-xs p-2.5 rounded-xl font-medium ${badgeCls}">${advice}</div>
+            <div class="text-xs p-2.5 rounded-xl font-medium ${cls}">${advice}</div>
           </div>`;
       }).join('');
     }
@@ -172,12 +238,8 @@
       const isRadar = tab === 'radar';
       document.getElementById('view-radar').classList.toggle('hidden', !isRadar);
       document.getElementById('view-holdings').classList.toggle('hidden', isRadar);
-      document.getElementById('tab-radar').className = isRadar
-        ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900'
-        : 'py-2 rounded-lg text-slate-600';
-      document.getElementById('tab-holdings').className = !isRadar
-        ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900'
-        : 'py-2 rounded-lg text-slate-600';
+      document.getElementById('tab-radar').className = isRadar ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900' : 'py-2 rounded-lg text-slate-600';
+      document.getElementById('tab-holdings').className = !isRadar ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900' : 'py-2 rounded-lg text-slate-600';
     }
 
     loadData();
