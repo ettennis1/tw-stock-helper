@@ -1,20 +1,42 @@
 module.exports = async (req, res) => {
-  const code = (req.query.code || '').trim().toUpperCase();
-  if (!/^[0-9A-Z]{4,6}$/.test(code)) {
-    return res.status(400).json({ error: '請輸入正確的台股代號（例如 2330 或 00878）' });
+  const rawInput = (req.query.code || '').trim();
+  if (!rawInput) {
+    return res.status(400).json({ error: '請輸入台股代號或中文股名（例如 2330 或 台積電）' });
   }
 
-  const fetchYahoo = async (suffix) => {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${code}.${suffix}?range=1y&interval=1d`;
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-    if (!r.ok) return null;
-    const data = await r.json();
-    const result = data?.chart?.result?.[0];
-    if (!result || !result.indicators?.quote?.[0]?.close) return null;
-    return result;
-  };
+  let code = rawInput.toUpperCase();
+  let matchedName = null;
 
   try {
+    // 如果輸入的不是 4~6 碼代號（例如輸入中文），先透過 Yahoo 搜尋轉成台股代號
+    if (!/^[0-9A-Z]{4,6}$/.test(code)) {
+      const searchUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(rawInput)}&quotesCount=8&newsCount=0&lang=zh-Hant-TW&region=TW`;
+      const sRes = await fetch(searchUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (sRes.ok) {
+        const sData = await sRes.json();
+        const twQuote = (sData.quotes || []).find(
+          (q) => q.symbol && (q.symbol.endsWith('.TW') || q.symbol.endsWith('.TWO'))
+        );
+        if (twQuote) {
+          code = twQuote.symbol.replace(/\.TWO?$/, '');
+          matchedName = twQuote.shortname || twQuote.longname || null;
+        }
+      }
+      if (!/^[0-9A-Z]{4,6}$/.test(code)) {
+        return res.status(404).json({ error: `找不到「${rawInput}」對應的台股，請確認名稱或改輸入代號` });
+      }
+    }
+
+    const fetchYahoo = async (suffix) => {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${code}.${suffix}?range=1y&interval=1d`;
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (!r.ok) return null;
+      const data = await r.json();
+      const result = data?.chart?.result?.[0];
+      if (!result || !result.indicators?.quote?.[0]?.close) return null;
+      return result;
+    };
+
     // 先查上市(.TW)，查不到自動查上櫃(.TWO)
     let result = await fetchYahoo('TW');
     if (!result) result = await fetchYahoo('TWO');
@@ -71,7 +93,7 @@ module.exports = async (req, res) => {
 
     res.status(200).json({
       code,
-      name: result.meta?.shortName || code,
+      name: matchedName || result.meta?.shortName || code,
       price: close,
       changePct,
       ma20,
