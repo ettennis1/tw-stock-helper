@@ -1,3 +1,40 @@
+let cachedList = null;
+
+async function getTwStockList() {
+  if (cachedList) return cachedList;
+  const list = [];
+  const headers = { 'User-Agent': 'Mozilla/5.0' };
+
+  // 1. 抓上市股票與 ETF（證交所官方）
+  try {
+    const r1 = await fetch('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL', { headers });
+    if (r1.ok) {
+      const data = await r1.json();
+      for (const row of data) {
+        if (row.Code && row.Name) {
+          list.push({ code: row.Code.trim(), name: row.Name.trim() });
+        }
+      }
+    }
+  } catch (e) {}
+
+  // 2. 抓上櫃股票與 ETF（櫃買中心官方）
+  try {
+    const r2 = await fetch('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes', { headers });
+    if (r2.ok) {
+      const data = await r2.json();
+      for (const row of data) {
+        const c = (row.SecuritiesCompanyCode || '').trim();
+        const n = (row.CompanyName || '').trim();
+        if (c && n) list.push({ code: c, name: n });
+      }
+    }
+  } catch (e) {}
+
+  if (list.length > 0) cachedList = list;
+  return list;
+}
+
 module.exports = async (req, res) => {
   const rawInput = (req.query.code || '').trim();
   if (!rawInput) {
@@ -8,23 +45,22 @@ module.exports = async (req, res) => {
   let matchedName = null;
 
   try {
-    // 如果輸入的不是 4~6 碼代號（例如輸入中文），先透過 Yahoo 搜尋轉成台股代號
+    // 若輸入的不是 4~6 碼代號，從台灣官方名單比對中文股名
     if (!/^[0-9A-Z]{4,6}$/.test(code)) {
-      const searchUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(rawInput)}&quotesCount=8&newsCount=0&lang=zh-Hant-TW&region=TW`;
-      const sRes = await fetch(searchUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-      if (sRes.ok) {
-        const sData = await sRes.json();
-        const twQuote = (sData.quotes || []).find(
-          (q) => q.symbol && (q.symbol.endsWith('.TW') || q.symbol.endsWith('.TWO'))
-        );
-        if (twQuote) {
-          code = twQuote.symbol.replace(/\.TWO?$/, '');
-          matchedName = twQuote.shortname || twQuote.longname || null;
-        }
-      }
-      if (!/^[0-9A-Z]{4,6}$/.test(code)) {
+      const list = await getTwStockList();
+      const norm = (str) => str.replace(/臺/g, '台').toUpperCase();
+      const target = norm(rawInput);
+
+      // 優先找完全相符，找不到再找部分相符（例如打「高股息」或「台灣50」）
+      const found =
+        list.find((item) => norm(item.name) === target) ||
+        list.find((item) => norm(item.name).includes(target));
+
+      if (!found) {
         return res.status(404).json({ error: `找不到「${rawInput}」對應的台股，請確認名稱或改輸入代號` });
       }
+      code = found.code;
+      matchedName = found.name;
     }
 
     const fetchYahoo = async (suffix) => {
@@ -37,7 +73,6 @@ module.exports = async (req, res) => {
       return result;
     };
 
-    // 先查上市(.TW)，查不到自動查上櫃(.TWO)
     let result = await fetchYahoo('TW');
     if (!result) result = await fetchYahoo('TWO');
     if (!result) return res.status(404).json({ error: `找不到代號 ${code} 的資料` });
