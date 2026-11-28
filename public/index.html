@@ -186,7 +186,9 @@
       btn.textContent = '查詢中...';
       btn.disabled = true;
       box.classList.remove('hidden');
-      box.innerHTML = `<p class="text-xs text-slate-400">正在即時抓取 ${code} 的最新數據...</p>`; try { const res = await fetch(`/api/quote?code=${encodeURIComponent(code)}`);
+      box.innerHTML = `<p class="text-xs text-slate-400">正在即時抓取 ${code} 的最新數據...</p>`;
+      try {
+        const res = await fetch(`/api/quote?code=${encodeURIComponent(code)}`);
         const s = await res.json();
         if (!res.ok) throw new Error(s.error || '查詢失敗');
         const b = statusBadge[s.status] || statusBadge.red;
@@ -208,4 +210,287 @@
             </div>
             <div class="grid grid-cols-4 gap-1 text-center bg-white rounded-lg p-2 text-[11px] mb-2">
               <div><div class="text-slate-400">月線</div><div class="font-semibold">${s.ma20}</div><div class="text-[10px] ${lbl.biasTag.cls}">${lbl.biasTag.text}</div></div>
-              <div><div class="text-slate-400">季線</div><div class="font-semibold">${s.ma60}</div><div class="text-[10px] ${s.price >= s.ma60 ? 'text-rose-600' : 'text-emerald-600'}">${s.price >= s.ma60 ? '季線上' : '
+              <div><div class="text-slate-400">季線</div><div class="font-semibold">${s.ma60}</div><div class="text-[10px] ${s.price >= s.ma60 ? 'text-rose-600' : 'text-emerald-600'}">${s.price >= s.ma60 ? '季線上' : '季線下'}</div></div>
+              <div><div class="text-slate-400">爆量</div><div class="font-semibold">${s.volRatio}x</div><div class="text-[10px] ${lbl.volTag.cls}">${lbl.volTag.text}</div></div>
+              <div><div class="text-slate-400">一年位階</div><div class="font-semibold">${s.pos52w}%</div><div class="text-[10px] ${lbl.posTag.cls}">${lbl.posTag.text}</div></div>
+            </div>
+            <p class="text-xs text-slate-600">${s.summary}</p>
+          </div>`;
+      } catch (err) {
+        box.innerHTML = `<p class="text-xs text-rose-600">${err.message}</p>`;
+      } finally {
+        btn.textContent = '查詢';
+        btn.disabled = false;
+      }
+    }
+
+    async function loadData() {
+      try {
+        const res = await fetch('./stocks.json?t=' + Date.now());
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        allStocks = data.stocks || [];
+        document.getElementById('updated-at').textContent = `更新：${data.updatedAt}（共 ${allStocks.length} 檔）`;
+        renderThemes(data.hotThemes || []);
+        renderRadar();
+        renderSelect();
+        renderHoldings();
+      } catch {
+        document.getElementById('radar-list').innerHTML = `<div class="bg-white p-4 rounded-2xl text-xs text-slate-500">資料讀取中，請到 GitHub Actions 執行一次 Run workflow。</div>`;
+      }
+    }
+
+    function renderThemes(themes) {
+      document.getElementById('theme-pills').innerHTML = themes.map(t => `
+        <button onclick="toggleTheme('${t}')" class="px-2.5 py-1 rounded-full text-xs border transition ${currentTheme === t ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
+          #${t}
+        </button>`).join('');
+    }
+
+    function toggleTheme(t) {
+      currentTheme = currentTheme === t ? '' : t;
+      document.getElementById('search-input').value = currentTheme;
+      renderRadar();
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      ['all', 'watch', 'green', 'yellow', 'red'].forEach(k => {
+        document.getElementById('flt-' + k).className = k === f
+          ? 'px-3 py-1.5 rounded-full bg-slate-900 text-white font-medium shrink-0'
+          : 'px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0';
+      });
+      renderRadar();
+    }
+
+    function renderRadar() {
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const filtered = allStocks.filter(s => {
+        const matchF = currentFilter === 'all' || (currentFilter === 'watch' ? s.isWatchlist : s.status === currentFilter);
+        const matchQ = !q || s.code.includes(q) || s.name.toLowerCase().includes(q) || (s.theme || '').toLowerCase().includes(q);
+        return matchF && matchQ;
+      });
+
+      const container = document.getElementById('radar-list');
+      if (!filtered.length) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">沒有符合條件的股票</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(s => {
+        const b = statusBadge[s.status] || statusBadge.red;
+        const lbl = getLabels(s);
+        const pctCls = s.changePct >= 0 ? 'text-rose-600' : 'text-emerald-600';
+        const sign = s.changePct > 0 ? '+' : '';
+        const instCls = s.instLots >= 0 ? 'text-rose-600' : 'text-emerald-600';
+        const instLabel = s.instLots > 0 ? `法人買 +${s.instLots.toLocaleString()} 張` : s.instLots < 0 ? `法人賣 ${s.instLots.toLocaleString()} 張` : '法人持平';
+        const sentCls = s.sentiment === '利多' ? 'text-rose-600 bg-rose-50' : s.sentiment === '利空' ? 'text-emerald-700 bg-emerald-50' : 'text-slate-600 bg-slate-100';
+
+        // 清楚補充月線與季線狀態，避免誤會
+        const maHint = (s.price > s.ma20 && s.price <= s.ma60)
+          ? `（已站上月線 ${s.ma20}，但還在季線 ${s.ma60} 下方）`
+          : '';
+
+        return `
+          <div class="bg-white p-4 rounded-2xl shadow-sm border ${s.isWatchlist ? 'border-indigo-200' : 'border-slate-100'}">
+            <div class="flex justify-between items-start mb-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${s.isWatchlist ? '<span class="text-xs">⭐</span>' : ''}
+                  <span class="font-bold text-base">${s.name}</span>
+                  <span class="text-xs text-slate-400">${s.code}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${s.theme || '法人精選'}</span>
+                </div>
+                <div class="mt-1 flex items-baseline gap-2 flex-wrap">
+                  <span class="text-xl font-bold">${s.price}</span>
+                  <span class="text-xs font-semibold ${pctCls}">${sign}${s.changePct}%</span>
+                  <span class="text-[11px] font-medium ${instCls}">${instLabel}</span>
+                </div>
+              </div>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full border shrink-0 ${b.cls}">${b.text}</span>
+            </div>
+
+            <!-- 四大指標＋自動白話翻譯 -->
+            <div class="grid grid-cols-4 gap-1.5 my-2.5 text-center bg-slate-50 rounded-xl p-2 text-[11px]">
+              <div>
+                <div class="text-slate-400">本益比</div>
+                <div class="font-bold text-slate-800">${s.pe ?? '-'}</div>
+                <div class="text-[10px] ${lbl.peTag.cls}">${lbl.peTag.text}</div>
+              </div>
+              <div>
+                <div class="text-slate-400">殖利率</div>
+                <div class="font-bold text-slate-800">${s.yield ? s.yield + '%' : '-'}</div>
+                <div class="text-[10px] ${lbl.dyTag.cls}">${lbl.dyTag.text}</div>
+              </div>
+              <div>
+                <div class="text-slate-400">爆量倍數</div>
+                <div class="font-bold text-slate-800">${s.volRatio}x</div>
+                <div class="text-[10px] ${lbl.volTag.cls}">${lbl.volTag.text}</div>
+              </div>
+              <div>
+                <div class="text-slate-400">月線乖離</div>
+                <div class="font-bold text-slate-800">${s.biasMa20}%</div>
+                <div class="text-[10px] ${lbl.biasTag.cls}">${lbl.biasTag.text}</div>
+              </div>
+            </div>
+
+            <!-- 一年位階＋安全區標示 -->
+            <div class="mb-2.5">
+              <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                <span>一年低點</span>
+                <span>位階 <b>${s.pos52w}%</b> · <span class="${lbl.posTag.cls}">${lbl.posTag.text}</span></span>
+                <span>一年高點</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full ${s.pos52w >= 85 ? 'bg-amber-500' : 'bg-slate-800'}" style="width: ${s.pos52w}%"></div>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-2 bg-slate-50/80 p-2.5 rounded-xl text-xs text-slate-600 leading-relaxed">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${sentCls}">${s.sentiment || '重點'}</span>
+              <span>${s.summary}${maHint}</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderSelect() {
+      document.getElementById('hold-code').innerHTML = allStocks.map(s => `<option value="${s.code}">${s.isWatchlist ? '⭐ ' : ''}${s.code} ${s.name}</option>`).join('');
+    }
+
+    function addLot() {
+      const code = document.getElementById('hold-code').value;
+      const cost = parseFloat(document.getElementById('hold-cost').value);
+      const shares = parseInt(document.getElementById('hold-shares').value, 10);
+      if (!code || isNaN(cost) || cost <= 0) return alert('請輸入正確的買進單價');
+      if (isNaN(shares) || shares <= 0) return alert('請輸入正確的股數（例如 1000 股或 500 股）');
+      lots.push({ id: Date.now(), code, cost, shares });
+      localStorage.setItem('my_tw_holdings', JSON.stringify(lots));
+      document.getElementById('hold-cost').value = '';
+      document.getElementById('hold-shares').value = '';
+      renderHoldings();
+    }
+
+    function removeLot(id) {
+      lots = lots.filter(l => l.id !== id);
+      localStorage.setItem('my_tw_holdings', JSON.stringify(lots));
+      renderHoldings();
+    }
+
+    function renderHoldings() {
+      const container = document.getElementById('holdings-list');
+      const sumBox = document.getElementById('holdings-summary');
+      if (!lots.length) {
+        sumBox.innerHTML = '';
+        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">目前還沒有加入任何持股紀錄</p>`;
+        return;
+      }
+
+      // 依股票代號分組，自動計算加權平均成本與總損益
+      const grouped = {};
+      lots.forEach(l => {
+        if (!grouped[l.code]) grouped[l.code] = [];
+        grouped[l.code].push(l);
+      });
+
+      let grandCost = 0;
+      let grandValue = 0;
+
+      const cardsHtml = Object.entries(grouped).map(([code, stockLots]) => {
+        const s = allStocks.find(x => x.code === code);
+        const totalShares = stockLots.reduce((acc, x) => acc + x.shares, 0);
+        const totalCost = stockLots.reduce((acc, x) => acc + x.cost * x.shares, 0);
+        const avgCost = totalCost / totalShares;
+
+        const lotRows = stockLots.map(l => `
+          <div class="flex justify-between items-center text-[11px] text-slate-500 py-1 border-t border-slate-100">
+            <span>買進 <b>${l.cost}</b> 元 × <b>${l.shares.toLocaleString()}</b> 股</span>
+            <button onclick="removeLot(${l.id})" class="text-slate-400 hover:text-rose-500">刪除</button>
+          </div>`).join('');
+
+        if (!s) {
+          return `<div class="bg-white p-4 rounded-2xl text-xs text-slate-500 border border-slate-100">
+            <div class="font-bold text-slate-700 mb-1">${code}（尚未在今日清單中）</div>
+            ${lotRows}
+          </div>`;
+        }
+
+        const marketValue = s.price * totalShares;
+        const profitAmt = Math.round(marketValue - totalCost);
+        const profitPct = ((s.price - avgCost) / avgCost * 100).toFixed(2);
+        grandCost += totalCost;
+        grandValue += marketValue;
+
+        let advice = '🟢 安心續抱：趨勢正常且未觸及停損。';
+        let cls = 'bg-emerald-50 text-emerald-700';
+        if (profitPct <= -7) { advice = '🔴 觸及停損（虧損達 7%）：建議先出場保本。'; cls = 'bg-rose-50 text-rose-700'; }
+        else if (s.status === 'red') { advice = '🟡 跌破均線：趨勢偏弱，建議密切留意或減碼。'; cls = 'bg-amber-50 text-amber-700'; }
+        else if (profitPct >= 15) { advice = '💰 獲利達 15% 以上：可考慮分批獲利了結。'; cls = 'bg-emerald-50 text-emerald-700'; }
+
+        const amtCls = profitAmt >= 0 ? 'text-rose-600' : 'text-emerald-600';
+        const amtSign = profitAmt > 0 ? '+' : '';
+
+        return `
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+            <div class="flex justify-between items-start mb-2">
+              <div>
+                <span class="font-bold text-base">${s.name}</span>
+                <span class="text-xs text-slate-400 ml-1">${s.code}</span>
+                <div class="text-[11px] text-slate-400 mt-0.5">總持股 ${totalShares.toLocaleString()} 股（共 ${stockLots.length} 筆）</div>
+              </div>
+              <div class="text-right">
+                <div class="text-base font-bold ${amtCls}">${amtSign}${profitAmt.toLocaleString()} 元</div>
+                <div class="text-xs font-semibold ${amtCls}">${amtSign}${profitPct}%</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 rounded-xl p-2 mb-2.5">
+              <div>平均成本：<b>${avgCost.toFixed(2)}</b></div>
+              <div>最新現價：<b>${s.price}</b></div>
+            </div>
+
+            <div class="text-xs p-2.5 rounded-xl font-medium mb-2.5 ${cls}">${advice}</div>
+
+            <details class="text-xs">
+              <summary class="text-slate-400 cursor-pointer select-none">查看 / 管理分批明細</summary>
+              <div class="mt-1.5">${lotRows}</div>
+            </details>
+          </div>`;
+      }).join('');
+
+      // 總庫存損益摘要卡片
+      if (grandCost > 0) {
+        const totalProfit = Math.round(grandValue - grandCost);
+        const totalPct = ((grandValue - grandCost) / grandCost * 100).toFixed(2);
+        const tCls = totalProfit >= 0 ? 'text-rose-600' : 'text-emerald-600';
+        const tSign = totalProfit > 0 ? '+' : '';
+        sumBox.innerHTML = `
+          <div class="bg-slate-900 text-white p-4 rounded-2xl shadow-sm flex justify-between items-center">
+            <div>
+              <div class="text-[11px] text-slate-400">帳面總市值</div>
+              <div class="text-lg font-bold">$${Math.round(grandValue).toLocaleString()}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400">總未實現損益</div>
+              <div class="text-base font-bold ${totalProfit >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${tSign}$${totalProfit.toLocaleString()} (${tSign}${totalPct}%)</div>
+            </div>
+          </div>`;
+      } else {
+        sumBox.innerHTML = '';
+      }
+
+      container.innerHTML = cardsHtml;
+    }
+
+    function switchTab(tab) {
+      const isRadar = tab === 'radar';
+      document.getElementById('view-radar').classList.toggle('hidden', !isRadar);
+      document.getElementById('view-holdings').classList.toggle('hidden', isRadar);
+      document.getElementById('tab-radar').className = isRadar ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900' : 'py-2 rounded-lg text-slate-600';
+      document.getElementById('tab-holdings').className = !isRadar ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900' : 'py-2 rounded-lg text-slate-600';
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
