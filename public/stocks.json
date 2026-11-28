@@ -1,12 +1,70 @@
 {
-  "updatedAt": "2026-11-28 09:45",
+  "updatedAt": "2026-11-28 10:27",
   "hotThemes": [
     "法人買超精選"
   ],
   "stocks": [
     {
+      "code": "0050",
+      "name": "元大台灣50",
+      "isWatchlist": true,
+      "price": 92.85,
+      "changePct": 2.82,
+      "instLots": 10870,
+      "pe": null,
+      "yield": null,
+      "ma20": 96.4,
+      "ma60": 105.43,
+      "biasMa20": -3.68,
+      "volRatio": 0.54,
+      "pos52w": 58,
+      "status": "red",
+      "theme": "我的持股",
+      "sentiment": "中性",
+      "summary": "股價目前在均線之下（月線 96.4），建議保守觀望。"
+    },
+    {
+      "code": "6285",
+      "name": "啟碁",
+      "isWatchlist": true,
+      "price": 201.0,
+      "changePct": 4.15,
+      "instLots": -3950,
+      "pe": 16.6,
+      "yield": 2.14,
+      "ma20": 189.38,
+      "ma60": 221.6,
+      "biasMa20": 6.14,
+      "volRatio": 3.16,
+      "pos52w": 45,
+      "status": "red",
+      "theme": "我的持股",
+      "sentiment": "中性",
+      "summary": "股價目前在均線之下（月線 189.38），建議保守觀望。"
+    },
+    {
+      "code": "00878",
+      "name": "國泰永續高股息",
+      "isWatchlist": true,
+      "price": 29.52,
+      "changePct": 3.22,
+      "instLots": -9139,
+      "pe": null,
+      "yield": null,
+      "ma20": 31.06,
+      "ma60": 32.64,
+      "biasMa20": -4.96,
+      "volRatio": 0.38,
+      "pos52w": 69,
+      "status": "red",
+      "theme": "我的持股",
+      "sentiment": "中性",
+      "summary": "股價目前在均線之下（月線 31.06），建議保守觀望。"
+    },
+    {
       "code": "4916",
       "name": "事欣科",
+      "isWatchlist": false,
       "price": 99.9,
       "changePct": 9.9,
       "instLots": 2245,
@@ -20,11 +78,12 @@
       "status": "green",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "法人買超 2245 張，站穩月/季線且位階合理，趨勢偏多。"
+      "summary": "站穩月線(96.5)與季線(99.17)且位階合理，趨勢偏多。"
     },
     {
       "code": "6443",
       "name": "元晶",
+      "isWatchlist": false,
       "price": 25.7,
       "changePct": 6.2,
       "instLots": 2048,
@@ -38,11 +97,12 @@
       "status": "green",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "法人買超 2048 張，站穩月/季線且位階合理，趨勢偏多。"
+      "summary": "站穩月線(25.03)與季線(25.55)且位階合理，趨勢偏多。"
     },
     {
       "code": "2385",
       "name": "群光",
+      "isWatchlist": false,
       "price": 101.0,
       "changePct": 9.78,
       "instLots": 2770,
@@ -61,6 +121,7 @@
     {
       "code": "3715",
       "name": "定穎投控",
+      "isWatchlist": false,
       "price": 139.5,
       "changePct": -2.79,
       "instLots": 1554,
@@ -79,6 +140,7 @@
     {
       "code": "2317",
       "name": "鴻海",
+      "isWatchlist": false,
       "price": 219.0,
       "changePct": 1.15,
       "instLots": 8915,
@@ -92,11 +154,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 228.15），建議保守觀望。"
     },
     {
       "code": "2344",
       "name": "華邦電",
+      "isWatchlist": false,
       "price": 104.0,
       "changePct": 0.48,
       "instLots": 6787,
@@ -110,11 +173,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 117.33），建議保守觀望。"
     },
     {
       "code": "2002",
       "name": "中鋼",
+      "isWatchlist": false,
       "price": 17.25,
       "changePct": -0.58,
       "instLots": 5842,
@@ -128,11 +192,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 18.16），建議保守觀望。"
     },
     {
       "code": "2408",
       "name": "南亞科",
+      "isWatchlist": false,
       "price": 308.0,
       "changePct": 0.65,
       "instLots": 5648,
@@ -146,11 +211,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 345.43），建議保守觀望。"
     },
     {
       "code": "2313",
       "name": "華通",
+      "isWatchlist": false,
       "price": 184.5,
       "changePct": 9.82,
       "instLots": 4702,
@@ -164,11 +230,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 178.25），建議保守觀望。"
     },
     {
       "code": "2301",
       "name": "光寶科",
+      "isWatchlist": false,
       "price": 195.5,
       "changePct": -1.51,
       "instLots": 4685,
@@ -182,11 +249,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 211.3），建議保守觀望。"
     },
     {
       "code": "1101",
       "name": "台泥",
+      "isWatchlist": false,
       "price": 25.05,
       "changePct": 0.4,
       "instLots": 3937,
@@ -200,11 +268,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 26.33），建議保守觀望。"
     },
     {
       "code": "2105",
       "name": "正新",
+      "isWatchlist": false,
       "price": 29.35,
       "changePct": 2.98,
       "instLots": 3671,
@@ -218,11 +287,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 29.27），建議保守觀望。"
     },
     {
       "code": "2891",
       "name": "中信金",
+      "isWatchlist": false,
       "price": 68.9,
       "changePct": 0.0,
       "instLots": 3351,
@@ -236,11 +306,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 72.76），建議保守觀望。"
     },
     {
       "code": "1301",
       "name": "台塑",
+      "isWatchlist": false,
       "price": 60.1,
       "changePct": -0.17,
       "instLots": 2458,
@@ -254,11 +325,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 64.86），建議保守觀望。"
     },
     {
       "code": "3189",
       "name": "景碩",
+      "isWatchlist": false,
       "price": 528.0,
       "changePct": -0.38,
       "instLots": 2451,
@@ -272,11 +344,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 636.12），建議保守觀望。"
     },
     {
       "code": "2324",
       "name": "仁寶",
+      "isWatchlist": false,
       "price": 26.85,
       "changePct": 1.13,
       "instLots": 2353,
@@ -290,11 +363,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 29.51），建議保守觀望。"
     },
     {
       "code": "6505",
       "name": "台塑化",
+      "isWatchlist": false,
       "price": 86.3,
       "changePct": 0.47,
       "instLots": 2327,
@@ -308,11 +382,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 88.48），建議保守觀望。"
     },
     {
       "code": "2883",
       "name": "凱基金",
+      "isWatchlist": false,
       "price": 29.95,
       "changePct": -3.7,
       "instLots": 2252,
@@ -326,11 +401,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 33.47），建議保守觀望。"
     },
     {
       "code": "2323",
       "name": "中環",
+      "isWatchlist": false,
       "price": 11.05,
       "changePct": -0.9,
       "instLots": 2251,
@@ -344,11 +420,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 10.84），建議保守觀望。"
     },
     {
       "code": "2881",
       "name": "富邦金",
+      "isWatchlist": false,
       "price": 140.0,
       "changePct": 1.08,
       "instLots": 2199,
@@ -362,11 +439,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 148.95），建議保守觀望。"
     },
     {
       "code": "3481",
       "name": "群創",
+      "isWatchlist": false,
       "price": 32.55,
       "changePct": -0.76,
       "instLots": 2016,
@@ -380,11 +458,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 36.47），建議保守觀望。"
     },
     {
       "code": "2353",
       "name": "宏碁",
+      "isWatchlist": false,
       "price": 27.65,
       "changePct": -0.18,
       "instLots": 2011,
@@ -398,11 +477,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 28.97），建議保守觀望。"
     },
     {
       "code": "2610",
       "name": "華航",
+      "isWatchlist": false,
       "price": 21.6,
       "changePct": -0.92,
       "instLots": 1939,
@@ -416,11 +496,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 22.01），建議保守觀望。"
     },
     {
       "code": "1102",
       "name": "亞泥",
+      "isWatchlist": false,
       "price": 33.2,
       "changePct": 0.45,
       "instLots": 1800,
@@ -434,11 +515,12 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 35.19），建議保守觀望。"
     },
     {
       "code": "2337",
       "name": "旺宏",
+      "isWatchlist": false,
       "price": 65.4,
       "changePct": 0.31,
       "instLots": 1572,
@@ -452,7 +534,7 @@
       "status": "red",
       "theme": "法人精選",
       "sentiment": "中性",
-      "summary": "雖有法人承接，但股價尚未站穩月/季線支撐，建議先觀望。"
+      "summary": "股價目前在均線之下（月線 74.61），建議保守觀望。"
     }
   ]
 }
