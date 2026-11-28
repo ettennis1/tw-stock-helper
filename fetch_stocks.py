@@ -8,7 +8,6 @@ import yfinance as yf
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
-# ⭐ 你的固定追蹤名單（每天一定會抓，就算大戶沒買也不會消失）
 MY_WATCHLIST = {
     "0050": "元大台灣50",
     "00878": "國泰永續高股息",
@@ -21,14 +20,41 @@ FALLBACK_STOCKS = [
     ("2881", "富邦金", 0), ("3231", "緯創", 0), ("2357", "華碩", 0),
 ]
 
+def get_market_status():
+    """抓取台股加權指數（大盤紅綠燈）"""
+    try:
+        hist = yf.Ticker("^TWII").history(period="6mo").dropna(subset=["Close"])
+        if len(hist) < 60:
+            return None
+        close = round(float(hist["Close"].iloc[-1]), 1)
+        prev = round(float(hist["Close"].iloc[-2]), 1)
+        change = round(close - prev, 1)
+        change_pct = round(change / prev * 100, 2)
+        ma20 = round(float(hist["Close"].rolling(20).mean().iloc[-1]), 1)
+        ma60 = round(float(hist["Close"].rolling(60).mean().iloc[-1]), 1)
+
+        if close > ma20 and close > ma60:
+            status, label = "green", "🟢 順風可操作（大盤站穩月/季線）"
+        elif close > ma20 or close > ma60:
+            status, label = "yellow", "🟡 震盪整理（大盤在月季線之間）"
+        else:
+            status, label = "red", "🔴 逆風保守（大盤跌破月/季線）"
+
+        return {
+            "price": close, "change": change, "changePct": change_pct,
+            "ma20": ma20, "ma60": ma60, "status": status, "label": label
+        }
+    except Exception as e:
+        print(f"抓大盤失敗: {e}")
+        return None
+
 def get_twse_fundamentals():
     fund_map = {}
     try:
         res = requests.get("https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL", headers=HEADERS, timeout=15)
         for row in res.json():
             code = row.get("Code", "").strip()
-            pe = row.get("PEratio", "")
-            dy = row.get("DividendYield", "")
+            pe, dy = row.get("PEratio", ""), row.get("DividendYield", "")
             fund_map[code] = {
                 "pe": round(float(pe), 1) if pe and pe != "-" else None,
                 "yield": round(float(dy), 2) if dy and dy != "-" else None,
@@ -38,7 +64,6 @@ def get_twse_fundamentals():
     return fund_map
 
 def get_institutional_data(limit=25):
-    """回傳 (買超前25名清單, 全市場法人買賣超對照表)"""
     inst_map = {}
     try:
         url = "https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999"
@@ -47,19 +72,16 @@ def get_institutional_data(limit=25):
             raise ValueError("證交所無回傳資料")
         candidates = []
         for row in res["data"]:
-            code = row[0].strip()
-            name = row[1].strip()
-            net_shares = int(row[-1].replace(",", ""))
-            net_lots = round(net_shares / 1000)
+            code, name = row[0].strip(), row[1].strip()
+            net_lots = round(int(row[-1].replace(",", "")) / 1000)
             inst_map[code] = net_lots
-            # 海選只看 4 碼普通股，排除 00 開頭 ETF
             if len(code) == 4 and code.isdigit() and not code.startswith("00") and net_lots > 0:
                 candidates.append((code, name, net_lots))
         candidates.sort(key=lambda x: x[2], reverse=True)
         if candidates:
             return candidates[:limit], inst_map
     except Exception as e:
-        print(f"抓三大法人失敗，改用備用清單: {e}")
+        print(f"抓三大法人失敗: {e}")
     return FALLBACK_STOCKS, inst_map
 
 def get_news_headlines(name):
@@ -96,10 +118,10 @@ def call_gemini_analysis(stocks_for_ai):
         return None
 
 def analyze_stocks():
+    market = get_market_status()
     fund_map = get_twse_fundamentals()
     top_list, inst_map = get_institutional_data(25)
 
-    # 合併「固定自選股」與「法人買超前25名」，避免重複
     target_map = {}
     for code, name in MY_WATCHLIST.items():
         target_map[code] = (code, name, inst_map.get(code, 0), True)
@@ -107,8 +129,7 @@ def analyze_stocks():
         if code not in target_map:
             target_map[code] = (code, name, lots, False)
 
-    results = []
-    ai_input = []
+    results, ai_input = [], []
 
     for code, name, inst_lots, is_watch in target_map.values():
         try:
@@ -124,87 +145,4 @@ def analyze_stocks():
             prev_close = round(float(hist["Close"].iloc[-2]), 2)
             change_pct = round((close - prev_close) / prev_close * 100, 2)
 
-            ma20 = round(float(hist["Close"].rolling(20).mean().iloc[-1]), 2)
-            ma60 = round(float(hist["Close"].rolling(60).mean().iloc[-1]), 2) if len(hist) >= 60 else ma20
-            bias_ma20 = round((close - ma20) / ma20 * 100, 2)
-
-            vol_today = float(hist["Volume"].iloc[-1])
-            vol_avg5 = float(hist["Volume"].tail(6).iloc[:-1].mean())
-            vol_ratio = round(vol_today / vol_avg5, 2) if vol_avg5 > 0 else 1.0
-
-            low_52w = float(hist["Low"].min())
-            high_52w = float(hist["High"].max())
-            pos_52w = round((close - low_52w) / (high_52w - low_52w) * 100) if high_52w > low_52w else 50
-
-            trend_ok = close > ma20 and close > ma60
-            overheated = bias_ma20 > 10 or pos_52w >= 92
-
-            if trend_ok and not overheated:
-                status = "green"
-                default_note = f"站穩月線({ma20})與季線({ma60})且位階合理，趨勢偏多。"
-            elif trend_ok and overheated:
-                status = "yellow"
-                default_note = f"趨勢偏多，但乖離率 {bias_ma20}% 或位階偏高（{pos_52w}%），建議等拉回再買。"
-            else:
-                status = "red"
-                default_note = f"股價目前在均線之下（月線 {ma20}），建議保守觀望。"
-
-            headlines = get_news_headlines(name)
-            f_info = fund_map.get(code, {})
-
-            results.append({
-                "code": code,
-                "name": name,
-                "isWatchlist": is_watch,
-                "price": close,
-                "changePct": change_pct,
-                "instLots": inst_lots,
-                "pe": f_info.get("pe"),
-                "yield": f_info.get("yield"),
-                "ma20": ma20,
-                "ma60": ma60,
-                "biasMa20": bias_ma20,
-                "volRatio": vol_ratio,
-                "pos52w": pos_52w,
-                "status": status,
-                "theme": "我的持股" if is_watch else "法人精選",
-                "sentiment": "中性",
-                "summary": default_note,
-            })
-
-            ai_input.append({
-                "code": code, "name": name, "instLots": inst_lots,
-                "changePct": change_pct, "headlines": headlines
-            })
-        except Exception as e:
-            print(f"處理 {code} 失敗: {e}")
-
-    hot_themes = ["法人買超精選"]
-    ai_res = call_gemini_analysis(ai_input)
-    if ai_res:
-        hot_themes = ai_res.get("hotThemes", hot_themes)
-        ai_stocks = ai_res.get("stocks", {})
-        for s in results:
-            info = ai_stocks.get(s["code"])
-            if info:
-                s["theme"] = info.get("theme", s["theme"])
-                s["sentiment"] = info.get("sentiment", "中性")
-                s["summary"] = info.get("aiNote", s["summary"])
-
-    # 排序：我的自選股排最前面，其次依綠燈與法人買超排序
-    order = {"green": 0, "yellow": 1, "red": 2}
-    results.sort(key=lambda x: (0 if x["isWatchlist"] else 1, order[x["status"]], -x["instLots"]))
-
-    os.makedirs("public", exist_ok=True)
-    tw_time = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
-    output = {
-        "updatedAt": tw_time,
-        "hotThemes": hot_themes,
-        "stocks": results,
-    }
-    with open("public/stocks.json", "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"完成更新！共 {len(results)} 檔")
-
-if __name__ == "__main__":
-    analyze_stocks()
+            ma20 = round(
